@@ -1,0 +1,11 @@
+{
+  "name": "job-applications",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local job-hunt dashboard fed by agents",
+  "scripts": {
+    "start": "node server.js --open",
+    "serve": "node server.js",
+    "jobs": "node scripts/jobs.js"
+  }
+}

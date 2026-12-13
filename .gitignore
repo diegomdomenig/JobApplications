@@ -1,0 +1,12 @@
+# Personal data: stays on this computer only (the GitHub repo is public)
+data/
+job-preferences.md
+resume*
+Resume*
+*.pdf
+*.docx
+
+# Local / generated
+*.tmp
+node_modules/
+.claude/settings.local.json
