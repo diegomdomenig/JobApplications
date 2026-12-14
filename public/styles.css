@@ -76,6 +76,28 @@ body {
 }
 .tab.active .count { background: var(--accent-soft); color: #bdb4ff; }
 
+.sort { display: flex; gap: 2px; padding: 3px; margin-left: auto; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); }
+.sort[hidden] { display: none; }
+.sort button {
+  border: 0; background: none; color: var(--faint); font: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 6px 10px; border-radius: 7px; cursor: pointer; transition: color 0.15s, background 0.15s;
+}
+.sort button:hover { color: var(--text); }
+.sort button.active { color: var(--text); background: var(--surface-hover); }
+
+.score {
+  flex: none; min-width: 38px; padding: 1px 7px; border-radius: 8px; text-align: center;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; cursor: help;
+}
+.score.top { color: #06150e; background: var(--green); }
+.score.good { color: #d9d4ff; background: rgba(139, 124, 255, 0.28); }
+.score.ok { color: #f3d9a4; background: rgba(243, 196, 105, 0.14); }
+.score.low { color: var(--muted); background: rgba(255, 255, 255, 0.07); }
+.tag.subscores { color: var(--muted); }
+.tag.subscores b { color: #c9cde0; font-weight: 650; }
+.score-note { display: none; margin: 8px 0 0; font-size: 13px; color: var(--faint); font-style: italic; }
+.card.selected .score-note { display: block; }
+
 .search {
   display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; height: 40px; min-width: 240px;
   border-radius: 11px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--faint);

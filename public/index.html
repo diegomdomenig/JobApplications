@@ -26,6 +26,10 @@
 
     <div class="toolbar">
       <nav class="tabs" id="tabs" role="tablist"></nav>
+      <div class="sort" id="sort" role="group" aria-label="Sort">
+        <button data-sort="score">Best match</button>
+        <button data-sort="newest">Newest</button>
+      </div>
       <label class="search">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <input id="search" type="search" placeholder="Filter jobs" autocomplete="off">
@@ -43,6 +47,7 @@
       <span><kbd>A</kbd> applied</span>
       <span><kbd>X</kbd> pass</span>
       <span><kbd>U</kbd> undo</span>
+      <span><kbd>S</kbd> sort</span>
       <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tabs</span>
     </footer>
   </div>

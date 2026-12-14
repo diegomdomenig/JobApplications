@@ -9,6 +9,7 @@ const TABS = [
 const state = {
   jobs: [],
   tab: 'new',
+  sort: localStorage.getItem('sort') === 'newest' ? 'newest' : 'score',
   query: '',
   selectedId: null,
   undo: [],
@@ -105,8 +106,16 @@ function visibleJobs(tab = state.tab) {
   const filtered = q
     ? list.filter((j) => [j.title, j.company, j.location, j.description, j.source, ...(j.tags || [])].join(' ').toLowerCase().includes(q))
     : list;
-  const key = tab === 'new' ? (j) => j.addedAt || '' : (j) => j.decidedAt || '';
-  return filtered.sort((a, b) => key(b).localeCompare(key(a)) || String(b.postedAt || '').localeCompare(String(a.postedAt || '')));
+  const newest = (a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')) ||
+    String(b.postedAt || '').localeCompare(String(a.postedAt || ''));
+  const score = (j) => (typeof j.score === 'number' ? j.score : -1);
+  if (tab !== 'new') return filtered.sort((a, b) => String(b.decidedAt || '').localeCompare(String(a.decidedAt || '')));
+  if (state.sort === 'score') return filtered.sort((a, b) => score(b) - score(a) || newest(a, b));
+  return filtered.sort(newest);
+}
+
+function scoreClass(s) {
+  return s >= 8 ? 'top' : s >= 6.5 ? 'good' : s >= 5 ? 'ok' : 'low';
 }
 
 /* ---------- rendering ---------- */
@@ -135,6 +144,10 @@ function render(newIds) {
     <button class="tab ${t.key === state.tab ? 'active' : ''}" role="tab" aria-selected="${t.key === state.tab}" data-tab="${t.key}">
       ${t.label}<span class="count">${counts[t.key]}</span>
     </button>`).join('');
+
+  // sort toggle (only meaningful for the review tab)
+  document.querySelectorAll('#sort [data-sort]').forEach((b) => b.classList.toggle('active', b.dataset.sort === state.sort));
+  document.getElementById('sort').hidden = state.tab !== 'new';
 
   // list
   const jobs = visibleJobs();
@@ -174,7 +187,14 @@ function card(j, isNew) {
   else if (status === 'passed') badge = `<span class="badge passed">Passed ${esc(timeAgo(j.decidedAt))}</span>`;
   else if (opened.has(j.id)) badge = `<span class="badge opened">Opened</span>`;
 
+  const hasScore = typeof j.score === 'number';
+  const scoreTip = hasScore ? `Fit ${j.fit}/10 · Interest ${j.interest}/10${j.scoreNote ? ' — ' + j.scoreNote : ''}` : '';
+  const scorePill = hasScore
+    ? `<span class="score ${scoreClass(j.score)}" title="${esc(scoreTip)}">${j.score.toFixed(1)}</span>`
+    : '';
+
   const tags = [];
+  if (hasScore) tags.push(`<span class="tag subscores" title="${esc(scoreTip)}">Fit <b>${esc(j.fit)}</b> · Interest <b>${esc(j.interest)}</b></span>`);
   if (j.salary) tags.push(`<span class="tag salary">${esc(j.salary)}</span>`);
   for (const t of j.tags || []) tags.push(`<span class="tag">${esc(t)}</span>`);
 
@@ -191,10 +211,11 @@ function card(j, isNew) {
     <article class="card ${j.id === state.selectedId ? 'selected' : ''} ${isNew ? 'enter' : ''}" data-id="${esc(j.id)}">
       <div class="avatar" style="--h:${hue(j.company || '')}">${initial}</div>
       <div class="body">
-        <div class="title-row"><h3 class="title">${esc(j.title)}</h3>${badge}</div>
+        <div class="title-row">${scorePill}<h3 class="title">${esc(j.title)}</h3>${badge}</div>
         <div class="meta">${meta.join('<span class="sep">·</span>')}</div>
         ${j.description ? `<p class="desc">${esc(j.description)}</p>` : ''}
         ${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}
+        ${j.scoreNote ? `<p class="score-note">${esc(j.scoreNote)}</p>` : ''}
       </div>
       <div class="actions">${actions}</div>
     </article>`;
@@ -305,6 +326,17 @@ els.list.addEventListener('click', (e) => {
 
 els.toast.addEventListener('click', (e) => { if (e.target.closest('[data-undo]')) undo(); });
 
+function setSort(sort) {
+  state.sort = sort;
+  localStorage.setItem('sort', sort);
+  state.selectedId = null;
+  render();
+}
+document.getElementById('sort').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sort]');
+  if (b) setSort(b.dataset.sort);
+});
+
 els.search.addEventListener('input', () => { state.query = els.search.value; render(); });
 
 document.addEventListener('keydown', (e) => {
@@ -326,6 +358,7 @@ document.addEventListener('keydown', (e) => {
   else if ((key === 'x' || key === 'p') && state.selectedId && state.tab === 'new') setStatus(state.selectedId, 'passed');
   else if (key === 'u' || (e.ctrlKey && key === 'z')) { e.preventDefault(); undo(); }
   else if (e.key === '/') { e.preventDefault(); els.search.focus(); }
+  else if (key === 's' && state.tab === 'new') setSort(state.sort === 'score' ? 'newest' : 'score');
   else if (['1', '2', '3'].includes(e.key)) { state.tab = TABS[Number(e.key) - 1].key; state.selectedId = null; render(); }
 });
 

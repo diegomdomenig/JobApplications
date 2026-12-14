@@ -1,75 +1,123 @@
 ---
 name: find-jobs
-description: Search the web for new job postings that match job-preferences.md and add them to the local job dashboard (data/jobs.json). Use when the user asks to find, add, fetch or refresh jobs.
+description: Find as many well-matched open jobs as possible for the user, score each one for fit and interest, and add them to the local job dashboard. Runs a swarm of Sonnet subagents plus scripts that read company job-board feeds. Use when the user asks to find, add, fetch, refresh or rescore jobs.
 ---
 
-# Find jobs
+# Find jobs (swarm)
 
-Your goal is to add fresh, well-matched, still-open job postings to the user's dashboard. The user reviews each one and marks it Applied or Passed, so every job you add costs them attention. Quality beats quantity.
+You are the **orchestrator**. Your job is to keep the user's dashboard full of fresh, open, well-scored jobs. Be ambitious about coverage: the user wants the widest possible net, and the edge comes from finding jobs other people miss. Be cheap about it. Scripts do everything mechanical, and agents do what needs judgment.
 
-## Steps
+You coordinate; the swarm does the reading. Don't browse job pages yourself except to spot-check.
 
-1. **Read the preferences.** Read `job-preferences.md` in full. It sets the roles, seniority, locations, must-haves, things to skip, where to search, and how many jobs to add per run. If the file is missing, copy `job-preferences.example.md` to `job-preferences.md`. If its sections still say `TODO`, stop and ask the user to fill them in. `job-preferences.md` is personal and gitignored, so never commit it.
+## How the pieces fit
 
-2. **See what's already known.** Run `node scripts/jobs.js seen`. It lists every job already in the list: `new` (waiting for review), `applied`, and `passed`. Don't add any of these again, even from a different site.
-   - Passed jobs are a signal. If the user keeps passing on a kind of role or company, find fewer like it.
-   - Applied jobs show what they like. Find more like those.
+```
+ Discover            Detect             Scan                 Score               Ingest
+ agents find   ->   script finds  ->   script pulls    ->   agents read   ->    script adds to
+ companies          each company's     every open job       each candidate,     jobs.json (shown in
+ (VC portfolios,    job-board feed     from those feeds,    score fit and       the dashboard) or
+ YC, lists...)      (Greenhouse,       filters by title     interest, write     rejected.json (never
+                    Ashby, Lever)      and location         the description     shown again)
+        \                                                       ^
+         \__ Direct search: agents search job sites, custom ___/
+             careers pages and quant/bank sites, and score as they go
+```
 
-3. **Search.** Work through the sources in `job-preferences.md`, newest postings first. Use web search and fetch the pages themselves. Good approaches:
-   - Searches like `site:jobs.ashbyhq.com "software engineer" "New York"`, also with `boards.greenhouse.io` and `jobs.lever.co`.
-   - YC's Work at a Startup and VC portfolio job boards for startups.
-   - Search engines for the exact role and city, limited to recent results.
-   Run several searches in parallel when you can.
+**Files.** Everything is in `data/`, which is gitignored:
+- `companies.json`: company registry
+- `jobs.json`: the dashboard
+- `rejected.json`: screened-out jobs
+- `scan/`: candidate chunks
+- `runs/<stamp>/`: agent outputs for one run
 
-   **What works best (learned from earlier runs):**
-   - **Job-board feeds beat web search.** If you know a company, fetch its whole job list as JSON. A job that appears in the feed is live, and the feed usually includes the posting date and salary.
-     - Greenhouse: `https://boards-api.greenhouse.io/v1/boards/<company>/jobs?content=true`
-     - Ashby: `https://api.ashbyhq.com/posting-api/job-board/<company>?includeCompensation=true`. Use curl; Python's urllib gets a 403. Ashby's normal job pages load their content with JavaScript, so they come back empty when fetched directly.
-     - Lever: `https://api.lever.co/v0/postings/<company>?mode=json`
-   - **Web searches with `site:` mostly return aggregator sites** (Dice, Monster, Employbl). Use search to find company names and their board slugs, then use the feeds above.
-   - **For quant leads**, use openquant.co list pages and kadoa.com/quant (pages per firm and per city), then confirm each role on the firm's own feed or page.
-   - **Some sites block automated access:** hudsonrivertrading.com and citadelsecurities.com return 403, and Jane Street hides its job list. Confirm their roles through their Greenhouse feed, or another source that shows the posting recently, and say so in your report.
-   - **New York and quant roles are plentiful. San Francisco quant roles and Miami roles of any kind are scarce**, so don't spend long chasing a location quota.
-   - **Long official titles:** shorten to the meaningful part. For example, Goldman's "Global Banking & Markets Public, Equities Systematic Market Making Trading, Analyst, New York City" becomes "Equities Systematic Market Making Trading Analyst".
-   - **Multiple agents in parallel:** have each write its own batch file, then run `add` once per file, one after another, never at the same time.
+**Scripts.** Always use these. Never hand-edit data files.
 
-4. **Check each candidate before adding it.**
-   - Open the posting and confirm it is still live. Skip it if it says closed, expired or no longer accepting applications.
-   - Confirm it meets the must-haves and doesn't hit anything under "Skip these".
-   - Use the company's own application page (Greenhouse, Lever, Ashby, or the careers site) as the `url` when you can find it. Otherwise use the page where you found it.
-   - Never make up a detail. If you can't find the salary or posting date, leave the field out.
+| Command | What it does |
+|---|---|
+| `node scripts/companies.js add <file>` | Add or merge companies |
+| `node scripts/companies.js stats` / `list [status]` | Registry overview |
+| `node scripts/companies.js export <status> --chunk 40` | Split `unknown` or `custom` companies into files for agents |
+| `node scripts/scan.js detect [--recheck]` | Probe Greenhouse, Ashby and Lever feeds for pending companies (thousands in minutes) |
+| `node scripts/scan.js jobs` | Pull all postings from known feeds, filter with `search-filters.json`, skip known jobs, and write chunks to `data/scan/<stamp>/` |
+| `node scripts/jobs.js add <file>` | Add scored jobs; skips duplicates |
+| `node scripts/jobs.js reject <file>` | Record screened-out postings so they never come back |
+| `node scripts/jobs.js unscored` / `score <file>` | List jobs without scores, or set their scores |
+| `node scripts/jobs.js stats` / `seen` | Overview, or everything already known |
 
-5. **Write the batch** to a JSON file in your scratchpad or temp folder, not in this project. Use an array of objects with these fields:
+## Subagents
 
-   | field | required | notes |
-   |---|---|---|
-   | `title` | yes | Exact job title from the posting |
-   | `company` | yes | Company name |
-   | `url` | yes | Direct link to the posting or application |
-   | `location` | recommended | e.g. "New York, NY", "Remote (US)", "SF / Hybrid" |
-   | `description` | recommended | 1–2 sentences: what the role does, then why it fits the user. Max ~300 characters. |
-   | `source` | recommended | Where you found it: "YC Work at a Startup", "Greenhouse", "Indeed", "a16z jobs", etc. |
-   | `postedAt` | optional | ISO date `YYYY-MM-DD`, only if the posting shows it |
-   | `salary` | optional | As stated, e.g. "$140k–$180k" |
-   | `tags` | optional | Up to 4 short tags, e.g. ["Seed", "AI", "Python"] |
+- **How to launch.** Use the Agent tool with `subagent_type: "general-purpose"`, `model: "sonnet"` and `effort: "medium"`, which is the user's explicit choice for this skill. Launch them in parallel, with all calls in one message, **up to 10 at a time**. If there's more work than that, run another wave once the first one finishes.
+- **Prompts.** Build each prompt from a brief in `agents/`. Fill in the placeholders (`{{RUN_DIR}}` etc.) and paste the brief's whole text into the prompt, because the subagent only knows what you tell it.
+- **Where output goes.** Every agent writes its output to `{{RUN_DIR}}`, which is `data/runs/<YYYY-MM-DD-HHMM>/` under the project. Create that folder at the start. Agents never run `add`, `reject` or `companies.js add` themselves. You run those one file at a time, so writes never collide.
+- **Reports.** Agents report back only short summaries: counts, problems and blocked sources. The data stays in the files.
 
-   Example:
-   ```json
-   [
-     {
-       "title": "Software Engineer, Backend",
-       "company": "Acme AI",
-       "url": "https://jobs.ashbyhq.com/acme/1234",
-       "location": "New York, NY (Hybrid)",
-       "description": "Builds the data pipelines behind Acme's LLM evaluation product. Small Series A team, Python and Postgres, close to your backend experience.",
-       "source": "Ashby",
-       "postedAt": "2026-12-10",
-       "salary": "$150k–$190k",
-       "tags": ["Series A", "AI", "Python"]
-     }
-   ]
-   ```
+## Modes
 
-6. **Add them** with `node scripts/jobs.js add <path-to-your-file.json>`. The script assigns ids and statuses and skips duplicates of anything already in the list (same URL, or same company and title). Never edit `data/jobs.json` by hand.
+Choose a mode from the user's request:
+- **Normal run** (default, e.g. daily): steps 0, 3, 4, 5, 6, 7.
+- **Full run** ("full", "expand", "find more companies", or a registry under ~1,000 companies, or no discovery in the last 7 days): every step, 0–7.
+- **Rescore** ("rescore", or `jobs.js stats` shows unscored jobs): step 5b only.
 
-7. **Report back** in a few lines: how many jobs you added, how many duplicates were skipped, which sources gave the best results, and anything worth knowing (for example, a source that blocked automated access). The dashboard at http://localhost:4321 picks up new jobs within a few seconds.
+### 0. Preflight
+1. Read `job-preferences.md`. If it is missing, copy `job-preferences.example.md` to it and ask the user to fill it in. If sections still say `TODO`, stop and ask.
+2. Run `node scripts/jobs.js stats` and `node scripts/companies.js stats`.
+3. Create `RUN_DIR`.
+4. Tell the user in one line which mode you're running and roughly how many agents it will use.
+
+### 1. Discover companies (full runs)
+Split the discovery sources in `sources.md` into about 6–10 slices: for example, YC by batch range, top-tier VCs, fintech/crypto VCs, lists and rankings, quant firms, and Hacker News "Who is hiring?". Launch one agent per slice with `agents/discover-companies.md`. Each one writes `RUN_DIR/companies-<slice>.json`. When they finish, run `node scripts/companies.js add` on each file, one at a time.
+
+Aim for thousands of companies across all runs. Registry growth compounds: every company with a feed gets scanned for free on every later run.
+
+### 2. Detect feeds and resolve unknowns (full runs)
+1. Run `node scripts/scan.js detect`. It is pure script and needs no agents.
+2. Run `node scripts/companies.js export unknown --chunk 40`. Launch resolver agents with `agents/resolve-careers.md`, one per one or two chunks and at most 10 per wave. Each writes `RUN_DIR/resolved-<n>.json`.
+3. Run `companies.js add` on each file.
+
+Don't let resolving block the rest of the run. If there are hundreds of unknown companies, resolve up to ~400 per run and leave the rest for the next.
+
+### 3. Scan feeds (every run)
+Run `node scripts/scan.js jobs`. It prints how many new candidates it found and the chunk folder. It costs nothing, so always run it.
+
+### 4. Direct search (every run)
+Launch about 3–5 agents with `agents/direct-search.md`, giving each one slice from the "direct search" part of `sources.md`. Typical slices:
+- **(a)** Indeed and Glassdoor
+- **(b)** Built In NYC/SF, Wellfound and eFinancialCareers
+- **(c)** quant firms and banks with custom careers sites (registry `custom` companies tagged quant or bank, plus the list in `sources.md`)
+- **(d)** startups with custom careers pages (`node scripts/companies.js export custom --chunk 40`)
+- **(e)** Hacker News "Who is hiring?" job posts from this month
+
+These agents check each posting, score it, and write `RUN_DIR/direct-<slice>-jobs.json`, `...-rejected.json` and `...-companies.json`. Any company they find that has a feed goes into the registry, so future scans cover it automatically.
+
+You can launch steps 4 and 5 together, as long as the wave totals 10 agents or fewer.
+
+### 5. Score candidates (every run)
+Give each scoring agent 2–3 chunk files from the scan folder, which is 40–60 candidates. Use `agents/score-candidates.md`, at most 10 agents per wave. If there are more than ~600 candidates, score the newest ~600 this run. The rest stay unknown and reappear on the next scan, so nothing is lost.
+
+**5b. Rescore existing jobs.** Write the output of `node scripts/jobs.js unscored` to `RUN_DIR/unscored.json` and split it into files of about 25. Launch agents with `agents/score-candidates.md` in **rescore mode**. Each writes `RUN_DIR/rescored-<n>.json`. Run `node scripts/jobs.js score <file>` on each.
+
+### 6. Ingest
+For every file in `RUN_DIR`, one at a time:
+- `*-companies.json` / `resolved-*.json` → `node scripts/companies.js add <file>`
+- `*-jobs.json` → `node scripts/jobs.js add <file>`
+- `*-rejected.json` → `node scripts/jobs.js reject <file>`
+
+If an agent's file fails to parse, fix the JSON yourself, but don't rewrite its content. If you can't fix it, skip the file and mention it in your report.
+
+### 7. Report to the user
+Keep it short:
+- **Counts:** companies added, feeds found, candidates scanned, jobs added, jobs rejected.
+- **The 10 best new jobs:** score, company, title, location.
+- **Source yield:** which sources produced added jobs and which produced only rejects.
+- **Blocked sources:** sites that refused access, and what to try next (e.g. "Indeed blocked fetches; a Playwright scraper would fix this").
+- **Filter suggestions:** whether `search-filters.json` looks too tight or too loose. For example, if most candidates were rejected for seniority, suggest adding words to `titleExclude`.
+
+Mention that the dashboard at http://localhost:4321 sorts by best match. If it isn't running, `npm start` starts it.
+
+## Rules for every agent (repeat them in prompts)
+- Never invent details. Leave out unknown fields. Don't guess salaries or dates.
+- A job must be open. Feed candidates are open by definition. For anything else, open the posting and look for an Apply button or other proof that it's live.
+- Score with `scoring.md`, and use the whole scale.
+- Prefer the company's own posting or application URL over an aggregator copy.
+- Respect sites that refuse automated access. If a site blocks you after a couple of tries, record it in the report and move on. Don't burn time on CAPTCHAs or login walls.
+- Don't apply to anything, don't fill in forms, and don't create accounts.

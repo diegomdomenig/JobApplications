@@ -35,6 +35,20 @@ The agent reads the whole file on every run, so plain sentences work well here.
 <!-- A short summary of your background and skills, so the agent can judge which postings fit. -->
 - TODO
 
+## Scoring
+Agents score every job 0–10 on **fit** (how well I match the requirements) and **interest** (how much I'd want it). Combined = 0.6 × fit + 0.4 × interest. The general method is in `.claude/skills/find-jobs/scoring.md`; calibrate it here.
+
+**Fit anchors** (what a 9–10, 7–8, 5–6 and 3–4 look like for me)
+- TODO
+
+**Interest anchors**
+- TODO
+
+**Adjustments** (e.g. location bonuses and penalties)
+- TODO
+
+**Minimum to add:** combined ≥ 5.0 and fit ≥ 4
+
 ## Where to search
 Search these first, in roughly this order. Add or remove sources as you like.
 - Y Combinator jobs: https://www.workatastartup.com and https://www.ycombinator.com/jobs
@@ -46,6 +60,6 @@ Search these first, in roughly this order. Add or remove sources as you like.
 - LinkedIn: not yet (a Playwright scraper may come later)
 
 ## Each run
-- Number of new jobs to add per run: 15-25
+- How ambitious to be: e.g. "as many good jobs as possible" or "about 30 per run"
 - Only postings from the last: 14 days (when the posting date is visible)
 - Prefer the company's own application page over an aggregator link when both exist.
