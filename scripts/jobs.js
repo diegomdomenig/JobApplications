@@ -7,6 +7,7 @@
 //   node scripts/jobs.js reject <file.json>  record screened-out postings [{url, company, title, reason}] so scans skip them
 //   node scripts/jobs.js unscored            JSON of jobs still waiting for review that have no score yet
 //   node scripts/jobs.js score <file.json>   set scores on existing jobs [{id, fit, interest, scoreNote}]
+//   node scripts/jobs.js pitch <file.json>   set founder-email pitches on startup jobs [{id, pitch}] (empty pitch clears)
 //   node scripts/jobs.js stats               counts
 //
 // Job fields: title*, company*, url*, location, description, source, postedAt (YYYY-MM-DD), salary, tags[],
@@ -44,6 +45,12 @@ switch (cmd) {
     console.log(`Scored ${r.updated} job(s).` + (r.missing.length ? ` Unknown ids: ${r.missing.join(', ')}` : ''));
     break;
   }
+  case 'pitch': {
+    const r = store.setPitches(readInput(arg));
+    console.log(`Set ${r.updated} founder-email pitch(es)` + (r.cleared ? `, cleared ${r.cleared}` : '') + '.' +
+      (r.missing.length ? ` Unknown ids: ${r.missing.join(', ')}` : ''));
+    break;
+  }
   case 'unscored': {
     const rows = store.load()
       .filter((j) => j.status === 'new' && j.score === undefined)
@@ -71,6 +78,6 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Usage: node scripts/jobs.js <seen [status] | add <file|-> | reject <file> | unscored | score <file> | stats>');
+    console.log('Usage: node scripts/jobs.js <seen [status] | add <file|-> | reject <file> | unscored | score <file> | pitch <file> | stats>');
     process.exit(cmd ? 1 : 0);
 }

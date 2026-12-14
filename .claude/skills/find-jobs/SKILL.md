@@ -54,10 +54,11 @@ You coordinate; the swarm does the reading. Don't browse job pages yourself exce
 ## Modes
 
 Choose a mode from the user's request:
-- **Normal run** (default, e.g. daily): steps 0, 3, 4, 5, 6, 7.
-- **Full run** ("full", "expand", "find more companies", or a registry under ~1,000 companies, or no discovery in the last 7 days): every step, 0–7.
+- **Normal run** (default, e.g. daily): steps 0, 3, 4, 5, 6, 6b, 7.
+- **Full run** ("full", "expand", "find more companies", or a registry under ~1,000 companies, or no discovery in the last 7 days): every step, 0–7 (including 6b).
 - **Rescore** ("rescore", or `jobs.js stats` shows unscored jobs): step 5b only.
-- **LinkedIn run** ("linkedin", "find more jobs on LinkedIn", "anything new on LinkedIn?"): steps 0, 3b, 5, 6, 7 with LinkedIn only. Before 3b:
+- **Founder emails** ("draft founder emails", "emails for the startups"): step 6b only, over every job still in To review.
+- **LinkedIn run** ("linkedin", "find more jobs on LinkedIn", "anything new on LinkedIn?"): steps 0, 3b, 5, 6, 6b, 7 with LinkedIn only. Before 3b:
   1. `node scripts/browser.js status`. If it isn't running, start it with `node scripts/browser.js start`.
   2. `node scripts/linkedin.js check`. If it isn't signed in, run `node scripts/linkedin.js login` in the background and ask the user to sign in in the Chrome window that opens. Wait for it; never type credentials yourself.
   3. Run step 3b, then score its chunks in step 5. A typical run gives 50–150 new candidates: 2–4 scoring agents.
@@ -113,6 +114,11 @@ For every file in `RUN_DIR`, one at a time:
 - `*-rejected.json` → `node scripts/jobs.js reject <file>`
 
 If an agent's file fails to parse, fix the JSON yourself, but don't rewrite its content. If you can't fix it, skip the file and mention it in your report.
+
+**6b. Founder emails.** For startup jobs, the user emails a founder using `email-template.md`, which is local and gitignored (`email-template.example.md` is the committed version). Each startup job only needs a `pitch`: the one tailored sentence the template fills in. The dashboard then shows a Copy email button on it.
+1. Write the jobs this run added to `RUN_DIR/email-input-<n>.json`, about 250 per file, sorted by company. Those are the jobs with status `new`, no `pitch`, and `addedAt` after the run started. Include `id`, `company`, `title`, `location`, `description`, `tags`, `source` and `salary`.
+2. Launch one agent per file with `agents/founder-email.md`. Each writes `RUN_DIR/pitches-<n>.json`.
+3. Run `node scripts/jobs.js pitch <file>` on each.
 
 ### 7. Report to the user
 Keep it short:

@@ -62,6 +62,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { jobs: store.load() });
     }
 
+    // Founder-email template: email-template.md (local, gitignored), else the committed example.
+    // First line "Subject: ..."; the rest is the body with {{ROLE}}, {{COMPANY}} and {{PITCH}} placeholders.
+    if (url.pathname === '/api/email-template' && req.method === 'GET') {
+      const file = ['email-template.md', 'email-template.example.md'].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f));
+      if (!file) return sendJson(res, 404, { error: 'no email template' });
+      const raw = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+      const m = raw.match(/^Subject:\s*(.*)\n+/i);
+      return sendJson(res, 200, { subject: m ? m[1].trim() : '', body: (m ? raw.slice(m[0].length) : raw).trim(), example: file.endsWith('.example.md') });
+    }
+
     const m = url.pathname.match(/^\/api\/jobs\/([\w-]+)$/);
     if (m && req.method === 'PATCH') {
       const patch = JSON.parse((await readBody(req)) || '{}');

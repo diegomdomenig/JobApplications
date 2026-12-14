@@ -10,6 +10,8 @@ const state = {
   jobs: [],
   tab: 'new',
   sort: localStorage.getItem('sort') === 'newest' ? 'newest' : 'score',
+  emailOnly: localStorage.getItem('emailOnly') === '1',
+  template: null,
   query: '',
   selectedId: null,
   undo: [],
@@ -30,6 +32,7 @@ const ICONS = {
   check: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   x: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   external: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" width="15" height="15"><rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4.5 7l7.5 6 7.5-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -102,9 +105,9 @@ async function patchJob(id, body) {
 
 function visibleJobs(tab = state.tab) {
   const q = state.query.trim().toLowerCase();
-  const list = state.jobs.filter((j) => statusOf(j) === tab);
+  const list = state.jobs.filter((j) => statusOf(j) === tab && (!state.emailOnly || j.pitch));
   const filtered = q
-    ? list.filter((j) => [j.title, j.company, j.location, j.description, j.source, ...(j.tags || [])].join(' ').toLowerCase().includes(q))
+    ? list.filter((j) => [j.title, j.company, j.location, j.description, j.source, j.pitch, ...(j.tags || [])].join(' ').toLowerCase().includes(q))
     : list;
   const newest = (a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')) ||
     String(b.postedAt || '').localeCompare(String(a.postedAt || ''));
@@ -116,6 +119,50 @@ function visibleJobs(tab = state.tab) {
 
 function scoreClass(s) {
   return s >= 8 ? 'top' : s >= 6.5 ? 'good' : s >= 5 ? 'ok' : 'low';
+}
+
+/* ---------- founder email ---------- */
+
+async function loadTemplate() {
+  try {
+    const res = await fetch('/api/email-template', { cache: 'no-store' });
+    const t = res.ok ? await res.json() : null;
+    const changed = JSON.stringify(t) !== JSON.stringify(state.template);
+    state.template = t;
+    if (changed && !state.firstLoad) render();
+  } catch {}
+}
+
+// Fill the template for one job. Returns plain text and HTML; the HTML keeps [text](url) as a real link when pasted into Gmail.
+function buildEmail(j) {
+  const body = state.template.body
+    .replaceAll('{{ROLE}}', j.title || '')
+    .replaceAll('{{COMPANY}}', j.company || '')
+    .replaceAll('{{PITCH}}', j.pitch || '');
+  const link = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  const text = body.replace(link, '$1: $2');
+  const inline = (s) => esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u}">${t}</a>`);
+  const html = body.split(/\n{2,}/).map((p) => `<p>${p.split('\n').map(inline).join('<br>')}</p>`).join('');
+  return { text, html: `<div>${html}</div>` };
+}
+
+async function copyEmail(id) {
+  const job = state.jobs.find((j) => j.id === id);
+  if (!job?.pitch || !state.template) return;
+  const { text, html } = buildEmail(job);
+  try {
+    if (window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      })]);
+    } else {
+      await navigator.clipboard.writeText(text);
+    }
+    toast(`Email for ${job.company} copied${state.template.subject ? ` · Subject: ${state.template.subject}` : ''}`, 'email');
+  } catch (err) {
+    toast(`Couldn't copy: ${err.message}`, 'error');
+  }
 }
 
 /* ---------- rendering ---------- */
@@ -148,6 +195,10 @@ function render(newIds) {
   // sort toggle (only meaningful for the review tab)
   document.querySelectorAll('#sort [data-sort]').forEach((b) => b.classList.toggle('active', b.dataset.sort === state.sort));
   document.getElementById('sort').hidden = state.tab !== 'new';
+  const emailToggle = document.getElementById('email-only');
+  emailToggle.classList.toggle('active', state.emailOnly);
+  emailToggle.setAttribute('aria-pressed', state.emailOnly);
+  emailToggle.querySelector('.count').textContent = state.jobs.filter((j) => j.pitch && statusOf(j) === state.tab).length;
 
   // list
   const jobs = visibleJobs();
@@ -162,6 +213,7 @@ function render(newIds) {
 
 function emptyState(counts) {
   if (state.query) return `<div class="empty"><div class="big">🔍</div><h2>No matches</h2><p>Nothing in this tab matches “${esc(state.query)}”.</p></div>`;
+  if (state.emailOnly) return `<div class="empty"><div class="big">✉️</div><h2>No founder emails here</h2><p>No job in this tab has a founder email drafted. Turn off the Founder email filter to see everything.</p></div>`;
   if (state.tab === 'new') {
     return counts.applied + counts.passed > 0
       ? `<div class="empty"><div class="big">🎉</div><h2>Inbox zero</h2><p>You've been through every job. Run <code>/find-jobs</code> in Claude Code to pull in fresh postings.</p></div>`
@@ -198,13 +250,16 @@ function card(j, isNew) {
   if (j.salary) tags.push(`<span class="tag salary">${esc(j.salary)}</span>`);
   for (const t of j.tags || []) tags.push(`<span class="tag">${esc(t)}</span>`);
 
+  const email = j.pitch && state.template
+    ? `<button class="btn subtle email" data-action="email" title="Copy founder email (E)">${ICONS.mail} Copy email</button>`
+    : '';
   const open = `<a class="btn subtle" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-action="open" title="Open posting (O)">${ICONS.external} Open</a>`;
   const actions =
     status === 'new'
-      ? `${open}
+      ? `${email}${open}
          <button class="btn pass icon" data-action="passed" title="Pass (X)" aria-label="Pass">${ICONS.x}</button>
          <button class="btn apply" data-action="applied" title="I applied (A)">${ICONS.check} Applied</button>`
-      : `${open}
+      : `${email}${open}
          <button class="btn subtle" data-action="new" title="Move back to To review">${ICONS.back} Move back</button>`;
 
   return `
@@ -216,6 +271,7 @@ function card(j, isNew) {
         ${j.description ? `<p class="desc">${esc(j.description)}</p>` : ''}
         ${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}
         ${j.scoreNote ? `<p class="score-note">${esc(j.scoreNote)}</p>` : ''}
+        ${j.pitch ? `<p class="pitch" title="The tailored sentence in this job's founder email">${ICONS.mail}<span>${esc(j.pitch)}</span></p>` : ''}
       </div>
       <div class="actions">${actions}</div>
     </article>`;
@@ -320,6 +376,7 @@ els.list.addEventListener('click', (e) => {
   const id = cardEl.dataset.id;
   const action = e.target.closest('[data-action]')?.dataset.action;
   if (action === 'open') return markOpened(id);
+  if (action === 'email') return copyEmail(id);
   if (action) return setStatus(id, action);
   select(id);
 });
@@ -335,6 +392,13 @@ function setSort(sort) {
 document.getElementById('sort').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sort]');
   if (b) setSort(b.dataset.sort);
+});
+
+document.getElementById('email-only').addEventListener('click', () => {
+  state.emailOnly = !state.emailOnly;
+  localStorage.setItem('emailOnly', state.emailOnly ? '1' : '0');
+  state.selectedId = null;
+  render();
 });
 
 els.search.addEventListener('input', () => { state.query = els.search.value; render(); });
@@ -354,6 +418,7 @@ document.addEventListener('keydown', (e) => {
   if (key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); if (jobs[idx + 1]) select(jobs[idx + 1].id, true); }
   else if (key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); if (jobs[idx - 1]) select(jobs[idx - 1].id, true); }
   else if ((key === 'o' || e.key === 'Enter') && state.selectedId) openJob(state.selectedId);
+  else if (key === 'e' && state.selectedId) copyEmail(state.selectedId);
   else if (key === 'a' && state.selectedId && state.tab === 'new') setStatus(state.selectedId, 'applied');
   else if ((key === 'x' || key === 'p') && state.selectedId && state.tab === 'new') setStatus(state.selectedId, 'passed');
   else if (key === 'u' || (e.ctrlKey && key === 'z')) { e.preventDefault(); undo(); }
@@ -367,6 +432,6 @@ const hashTab = location.hash.slice(1);
 if (TABS.some((t) => t.key === hashTab)) state.tab = hashTab;
 
 // Pick up jobs that agents add while the page is open.
-window.addEventListener('focus', refresh);
+window.addEventListener('focus', () => { refresh(); loadTemplate(); });
 setInterval(refresh, 8000);
-refresh();
+loadTemplate().then(refresh);

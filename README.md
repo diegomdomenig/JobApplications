@@ -13,7 +13,9 @@ npm start            # opens http://localhost:4321
 
 On Windows you can also double-click `start-dashboard.bat`.
 
-Keyboard: `J`/`K` move · `O` open · `A` applied · `X` pass · `U` undo · `S` sort · `/` search · `1`–`3` tabs.
+Keyboard: `J`/`K` move · `O` open · `A` applied · `X` pass · `E` copy founder email · `U` undo · `S` sort · `/` search · `1`–`3` tabs.
+
+**Founder emails.** For startup jobs, agents write one tailored sentence (`pitch`) that fills in your email template. Copy `email-template.example.md` to `email-template.md` and make it yours; that file stays local. The template's first line is `Subject: ...`, and the body uses `{{ROLE}}`, `{{COMPANY}}` and `{{PITCH}}`. Write links as `[text](url)`. On the dashboard, **Copy email** puts the filled-in email on your clipboard as formatted text, so links survive pasting into Gmail. The **Founder email** filter shows only jobs that have an email drafted.
 
 ## Find jobs
 

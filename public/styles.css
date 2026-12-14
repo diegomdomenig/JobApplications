@@ -85,6 +85,16 @@ body {
 .sort button:hover { color: var(--text); }
 .sort button.active { color: var(--text); background: var(--surface-hover); }
 
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03);
+  color: var(--faint); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.chip:hover { color: var(--text); }
+.chip.active { color: #d9d4ff; background: var(--accent-soft); border-color: rgba(139, 124, 255, 0.35); }
+.chip .count { margin-left: 0; }
+.sort[hidden] + .chip { margin-left: auto; }
+
 .score {
   flex: none; min-width: 38px; padding: 1px 7px; border-radius: 8px; text-align: center;
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; cursor: help;
@@ -97,6 +107,11 @@ body {
 .tag.subscores b { color: #c9cde0; font-weight: 650; }
 .score-note { display: none; margin: 8px 0 0; font-size: 13px; color: var(--faint); font-style: italic; }
 .card.selected .score-note { display: block; }
+.pitch { display: none; margin: 8px 0 0; font-size: 13px; color: #bdb4ff; gap: 7px; align-items: flex-start; }
+.pitch svg { flex: none; margin-top: 2px; opacity: 0.8; }
+.card.selected .pitch { display: flex; }
+.btn.email { color: #bdb4ff; }
+.btn.email:hover { color: #d9d4ff; background: var(--accent-soft); border-color: rgba(139, 124, 255, 0.3); }
 
 .search {
   display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; height: 40px; min-width: 240px;
@@ -206,6 +221,7 @@ kbd {
 .toast .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 .toast .dot.passed { background: var(--faint); }
 .toast .dot.error { background: var(--red); }
+.toast .dot.email { background: #8b7cff; }
 .toast button { font: inherit; font-size: 13px; font-weight: 600; color: #bdb4ff; background: var(--accent-soft); border: 0; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 

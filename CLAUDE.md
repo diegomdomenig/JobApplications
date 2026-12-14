@@ -14,7 +14,7 @@ Change data only through the scripts or the dashboard, never by hand.
 - `lib/store.js`: jobs, scores, and the rejected list
 - `lib/companies.js`: the company registry
 - `lib/ats.js`: Greenhouse, Ashby and Lever feed readers, plus slug probing
-- `scripts/jobs.js`: `seen | add | reject | unscored | score | stats`
+- `scripts/jobs.js`: `seen | add | reject | unscored | score | pitch | stats`
 - `scripts/companies.js`: `add | stats | list | export`
 - `scripts/scan.js`: `detect` (find feeds) and `jobs` (pull and filter postings into chunks)
 - `lib/filters.js`: title and location filters shared by the scanners
@@ -28,10 +28,10 @@ Change data only through the scripts or the dashboard, never by hand.
 - `SKILL.md`: the steps
 - `scoring.md`: the scoring method
 - `sources.md`: where to look
-- `agents/*.md`: briefs for the Sonnet subagents (including `linkedin-medic.md`, which repairs the LinkedIn script when it breaks)
+- `agents/*.md`: briefs for the Sonnet subagents (including `linkedin-medic.md`, which repairs the LinkedIn script when it breaks, and `founder-email.md`, which picks out startup jobs and writes the tailored sentence for the founder email)
 
 ## Privacy
-The GitHub repo is public. These stay local and gitignored: `data/`, `job-preferences.md`, `search-filters.json`, and any resume. Never commit or force-add them, and keep personal details out of committed files (put them in `job-preferences.md` instead).
+The GitHub repo is public. These stay local and gitignored: `data/`, `job-preferences.md`, `search-filters.json`, `email-template.md`, and any resume. Never commit or force-add them, and keep personal details out of committed files (put them in `job-preferences.md` instead).
 
 The only npm dependency is `playwright-core`, used by the browser-based sources (`scripts/browser.js`, `scripts/linkedin.js`). The dashboard, store and feed scanner must stay dependency-free.
 
