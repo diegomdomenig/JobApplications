@@ -17,6 +17,7 @@ const ats = require('../lib/ats');
 
 const ROOT = path.join(__dirname, '..');
 const CONCURRENCY = 12;
+const DETECT_CONCURRENCY = 5;
 
 function arg(name, fallback) {
   const i = process.argv.indexOf('--' + name);
@@ -55,10 +56,15 @@ async function detect() {
   let done = 0;
   const found = { greenhouse: 0, ashby: 0, lever: 0 };
   let unverified = 0;
-  await ats.pool(todo, CONCURRENCY, async (c) => {
+  let errored = 0;
+  // Each probe fires up to 3 feed checks at once, so keep company-level concurrency modest to avoid throttling.
+  await ats.pool(todo, DETECT_CONCURRENCY, async (c) => {
     const hit = await ats.probe(c);
     c.lastCheckedAt = new Date().toISOString();
-    if (hit) {
+    if (hit && hit.error) {
+      errored++;
+      c.status = 'pending'; // couldn't get a clear answer (throttled/network); retry next time
+    } else if (hit) {
       c.ats = { type: hit.type, slug: hit.slug, verified: hit.verified };
       c.status = 'ats';
       c.openJobs = hit.jobCount;
@@ -69,12 +75,13 @@ async function detect() {
     }
     progress(++done, todo.length, 'probed');
   });
-  registry.save(companies);
+  registry.saveChanges(todo);
 
   const total = found.greenhouse + found.ashby + found.lever;
   console.log(`Found feeds for ${total}/${todo.length}: greenhouse ${found.greenhouse}, ashby ${found.ashby}, lever ${found.lever}` +
     (unverified ? ` (${unverified} from a looser name guess; scoring agents should sanity-check the company)` : ''));
-  console.log(`${todo.length - total} marked "unknown". Export them for agents with: node scripts/companies.js export unknown`);
+  console.log(`${todo.length - total - errored} marked "unknown". Export them for agents with: node scripts/companies.js export unknown`);
+  if (errored) console.log(`${errored} couldn't be checked (throttled or network errors) and stay "pending"; run detect again later.`);
 }
 
 function locationOk(loc, f) {
@@ -150,7 +157,7 @@ async function scanJobs() {
       progress(++done, targets.length, 'scanned');
     }
   });
-  registry.save(companies);
+  registry.saveChanges(targets);
 
   candidates.sort((a, b) => String(b.postedAt || '').localeCompare(String(a.postedAt || '')));
   console.log(`Postings read: ${stats.postings}. Dropped: title ${stats.title}, location ${stats.location}, too old ${stats.age}, already known ${stats.known}.` +

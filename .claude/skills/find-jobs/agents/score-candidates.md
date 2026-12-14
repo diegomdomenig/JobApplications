@@ -36,6 +36,12 @@ The input is existing dashboard jobs with `id`, `title`, `company`, `url` and `d
 
 If the posting is gone (404, or "no longer accepting applications"), still score it, but begin the `scoreNote` with "Posting appears closed". The user will pass on it.
 
+How to read postings reliably:
+- **Ashby** (`jobs.ashbyhq.com/<slug>/<id>`): the page loads its content with JavaScript. Fetch `https://api.ashbyhq.com/posting-api/job-board/<slug>` with curl and find the job by id. If it isn't there, the posting is closed.
+- **Greenhouse**: `https://boards-api.greenhouse.io/v1/boards/<slug>/jobs/<id>` returns a single posting, and a 404 means it's closed. The slug is in `job-boards.greenhouse.io/<slug>/jobs/<id>` links.
+- **Lever**: `https://api.lever.co/v0/postings/<slug>/<id>`.
+- **Blocked sites** (Hudson River Trading, Citadel Securities, Jane Street, and some bank Workday pages): if you can't read the posting after a couple of tries, score from the existing description and title, and start the `scoreNote` with "Not re-verified;".
+
 ## Rules
 - Don't invent facts. The description must come from the posting.
 - Use the whole 0–10 range, and be honest about gaps. The user prefers a true 6 to a flattering 8.
