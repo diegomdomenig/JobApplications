@@ -21,6 +21,18 @@ Your goal is to add fresh, well-matched, still-open job postings to the user's d
    - Search engines for the exact role and city, limited to recent results.
    Run several searches in parallel when you can.
 
+   **What works best (learned from earlier runs):**
+   - **Job-board feeds beat web search.** If you know a company, fetch its whole job list as JSON. A job that appears in the feed is live, and the feed usually includes the posting date and salary.
+     - Greenhouse: `https://boards-api.greenhouse.io/v1/boards/<company>/jobs?content=true`
+     - Ashby: `https://api.ashbyhq.com/posting-api/job-board/<company>?includeCompensation=true`. Use curl; Python's urllib gets a 403. Ashby's normal job pages load their content with JavaScript, so they come back empty when fetched directly.
+     - Lever: `https://api.lever.co/v0/postings/<company>?mode=json`
+   - **Web searches with `site:` mostly return aggregator sites** (Dice, Monster, Employbl). Use search to find company names and their board slugs, then use the feeds above.
+   - **For quant leads**, use openquant.co list pages and kadoa.com/quant (pages per firm and per city), then confirm each role on the firm's own feed or page.
+   - **Some sites block automated access:** hudsonrivertrading.com and citadelsecurities.com return 403, and Jane Street hides its job list. Confirm their roles through their Greenhouse feed, or another source that shows the posting recently, and say so in your report.
+   - **New York and quant roles are plentiful. San Francisco quant roles and Miami roles of any kind are scarce**, so don't spend long chasing a location quota.
+   - **Long official titles:** shorten to the meaningful part. For example, Goldman's "Global Banking & Markets Public, Equities Systematic Market Making Trading, Analyst, New York City" becomes "Equities Systematic Market Making Trading Analyst".
+   - **Multiple agents in parallel:** have each write its own batch file, then run `add` once per file, one after another, never at the same time.
+
 4. **Check each candidate before adding it.**
    - Open the posting and confirm it is still live. Skip it if it says closed, expired or no longer accepting applications.
    - Confirm it meets the must-haves and doesn't hit anything under "Skip these".
