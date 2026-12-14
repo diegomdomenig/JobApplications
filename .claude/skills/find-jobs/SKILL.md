@@ -79,6 +79,12 @@ Don't let resolving block the rest of the run. If there are hundreds of unknown 
 ### 3. Scan feeds (every run)
 Run `node scripts/scan.js jobs`. It prints how many new candidates it found and the chunk folder. It costs nothing, so always run it.
 
+**3b. LinkedIn (every run, if set up).** Run `node scripts/linkedin.js search` (no agents; it drives the user's always-on browser, signed in to their account, at a person's pace, so it takes 15–30 minutes: run it in the background and do step 4 meanwhile). It writes candidate chunks to `data/scan/<stamp>-linkedin/`, in the same format as the feed scan, and adds companies whose apply links point to Greenhouse, Ashby or Lever to the registry. Score those chunks in step 5 like any other. Exit codes:
+- `2`: the browser isn't running or the user isn't signed in. Skip LinkedIn and tell the user to run `npm run browser` and `node scripts/linkedin.js login`.
+- `3`: LinkedIn showed a security check or CAPTCHA. Stop using LinkedIn for this run and tell the user; never try to get past it.
+- `4`: daily page-load cap reached. Fine; the candidates found so far are saved.
+- `5` (or any other non-zero exit): the script broke, usually because LinkedIn changed its layout. It saved a screenshot, the page HTML and the error to `data/linkedin/debug/<stamp>/`, and kept its queue of jobs. Launch **one** LinkedIn medic agent (`agents/linkedin-medic.md`, Sonnet, medium effort), passing the script's output and the debug folder. It repairs the page readers, tests with a tiny run, and resumes the search. Allow at most 2 medic attempts per run. If it reports a sign-in wall or a security check, stop LinkedIn for this run and tell the user.
+
 ### 4. Direct search (every run)
 Launch about 3–5 agents with `agents/direct-search.md`, giving each one slice from the "direct search" part of `sources.md`. Typical slices:
 - **(a)** Indeed and Glassdoor
@@ -109,7 +115,7 @@ Keep it short:
 - **Counts:** companies added, feeds found, candidates scanned, jobs added, jobs rejected.
 - **The 10 best new jobs:** score, company, title, location.
 - **Source yield:** which sources produced added jobs and which produced only rejects.
-- **Blocked sources:** sites that refused access, and what to try next (e.g. "Indeed blocked fetches; a Playwright scraper would fix this").
+- **Blocked sources:** sites that refused access, and what to try next (e.g. "Indeed blocked fetches; the always-on browser could read it").
 - **Filter suggestions:** whether `search-filters.json` looks too tight or too loose. For example, if most candidates were rejected for seniority, suggest adding words to `titleExclude`.
 
 Mention that the dashboard at http://localhost:4321 sorts by best match. If it isn't running, `npm start` starts it.

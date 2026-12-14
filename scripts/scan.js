@@ -14,8 +14,8 @@ const path = require('path');
 const store = require('../lib/store');
 const registry = require('../lib/companies');
 const ats = require('../lib/ats');
+const { loadFilters, titleFilter, locationFilter } = require('../lib/filters');
 
-const ROOT = path.join(__dirname, '..');
 const CONCURRENCY = 12;
 const DETECT_CONCURRENCY = 5;
 
@@ -24,21 +24,6 @@ function arg(name, fallback) {
   return i > -1 ? process.argv[i + 1] : fallback;
 }
 const flag = (name) => process.argv.includes('--' + name);
-
-function loadFilters() {
-  for (const f of ['search-filters.json', 'search-filters.example.json']) {
-    const p = path.join(ROOT, f);
-    if (fs.existsSync(p)) return { ...store.readJson(p, {}), _file: f };
-  }
-  throw new Error('search-filters.json not found');
-}
-
-// Whole-word, case-insensitive match against any phrase in the list.
-function phraseRegex(list) {
-  if (!list || !list.length) return null;
-  const esc = list.map((s) => s.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`(?<![a-z0-9])(?:${esc.join('|')})(?![a-z0-9])`, 'i');
-}
 
 function progress(done, total, label) {
   if (done % 25 === 0 || done === total) process.stderr.write(`\r  ${label}: ${done}/${total}   `);
@@ -84,15 +69,6 @@ async function detect() {
   if (errored) console.log(`${errored} couldn't be checked (throttled or network errors) and stay "pending"; run detect again later.`);
 }
 
-function locationOk(loc, f) {
-  if (!loc) return true; // unknown location: let the scoring agent decide
-  const city = phraseRegex(f.locationInclude);
-  const remote = phraseRegex(f.remoteTerms || ['remote', 'anywhere']);
-  const exclude = phraseRegex(f.locationExclude);
-  if (city && city.test(loc)) return true;
-  return Boolean(remote && remote.test(loc) && !(exclude && exclude.test(loc)));
-}
-
 async function scanJobs() {
   const f = loadFilters();
   const companies = registry.load();
@@ -102,8 +78,8 @@ async function scanJobs() {
 
   const maxAge = Number(arg('max-age', f.maxAgeDays || 0));
   const chunkSize = Number(arg('chunk', f.chunkSize || 20));
-  const titleIn = phraseRegex(f.titleInclude);
-  const titleOut = phraseRegex(f.titleExclude);
+  const titleOk = titleFilter(f);
+  const locationOk = locationFilter(f);
   const cutoff = maxAge ? Date.now() - maxAge * 864e5 : 0;
   const known = store.knownIndex();
 
@@ -123,8 +99,8 @@ async function scanJobs() {
       for (const p of postings) {
         stats.postings++;
         if (!p.url || !p.title) continue;
-        if ((titleIn && !titleIn.test(p.title)) || (titleOut && titleOut.test(p.title))) { stats.title++; continue; }
-        if (!locationOk(p.location, f)) { stats.location++; continue; }
+        if (!titleOk(p.title)) { stats.title++; continue; }
+        if (!locationOk(p.location)) { stats.location++; continue; }
         if (cutoff && p.postedAt && Date.parse(p.postedAt) < cutoff) { stats.age++; continue; }
         const cand = { company: c.name, ...p };
         if (known.has(cand)) { stats.known++; continue; }

@@ -8,6 +8,11 @@
     "serve": "node server.js",
     "jobs": "node scripts/jobs.js",
     "companies": "node scripts/companies.js",
-    "scan": "node scripts/scan.js"
+    "scan": "node scripts/scan.js",
+    "browser": "node scripts/browser.js start",
+    "linkedin": "node scripts/linkedin.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

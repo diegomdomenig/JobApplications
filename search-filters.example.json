@@ -193,5 +193,53 @@
   ],
   "maxAgeDays": 120,
   "chunkSize": 20,
-  "maxDescriptionChars": 3500
+  "maxDescriptionChars": 3500,
+  "linkedin": {
+    "queries": [
+      "quantitative researcher",
+      "quantitative trader",
+      "quantitative developer",
+      "quantitative analyst",
+      "trading analyst",
+      "machine learning engineer",
+      "AI engineer",
+      "forward deployed engineer",
+      "founding engineer",
+      "software engineer"
+    ],
+    "locations": [
+      {
+        "name": "New York, NY",
+        "geoId": "102571732"
+      },
+      {
+        "name": "San Francisco Bay Area",
+        "geoId": "90000084"
+      },
+      {
+        "name": "Miami, FL",
+        "geoId": "102394087"
+      },
+      {
+        "name": "London Area, UK",
+        "geoId": "90009496"
+      },
+      {
+        "name": "Switzerland (Zurich)",
+        "geoId": "106693272"
+      },
+      {
+        "name": "Paris, France",
+        "geoId": "101240143"
+      }
+    ],
+    "postedWithinDays": 7,
+    "pagesPerSearch": 1,
+    "maxJobViewsPerRun": 120,
+    "maxPageLoadsPerDay": 300,
+    "delaySeconds": [
+      4,
+      9
+    ]
+  }
 }

@@ -37,14 +37,14 @@ High yield first. Many of these list hundreds or thousands of companies.
 
 ## B. Direct search: sources of postings (agents check and score)
 
-- **Indeed and Glassdoor.** Search role × city (New York, San Francisco, Miami, Remote), sorted by date, last 14 days. These sites often block automated fetching. If blocked after a couple of tries, report it; a Playwright scraper is the planned fix. When an Indeed or Glassdoor posting comes from a company that uses Greenhouse, Ashby or Lever, add the company to the registry too.
+- **Indeed and Glassdoor.** Search role × city (New York, San Francisco, Miami, Remote), sorted by date, last 14 days. These sites often block automated fetching. If blocked after a couple of tries, report it; the always-on browser (`scripts/browser.js`) is the planned fix. When an Indeed or Glassdoor posting comes from a company that uses Greenhouse, Ashby or Lever, add the company to the registry too.
 - **Built In NYC and SF** (builtinnyc.com, builtinsf.com): jobs filtered by category and experience level
 - **Wellfound** (wellfound.com/jobs)
 - **eFinancialCareers**: quant, trading and strats roles in New York, London and Zurich
 - **Quant firm and bank careers sites** that have no public feed (registry status `custom`). Many banks use Workday or Oracle; look for the site's JSON search endpoint, and fall back to the HTML pages.
 - **Startups with custom careers pages** (registry status `custom`): read `careersUrl` and pull matching roles.
 - **Hacker News "Who is hiring?"** (this month): comments are the postings themselves. Score the relevant ones; the link is usually in the comment, otherwise use the HN comment URL.
-- **LinkedIn**: not yet. A Playwright-based scraper may come later.
+- **LinkedIn**: handled by `scripts/linkedin.js` (step 3b), not by agents. Agents must not browse LinkedIn themselves.
 
 ## Job-board feeds (what the scanner reads)
 

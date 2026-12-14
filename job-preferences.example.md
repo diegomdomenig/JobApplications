@@ -57,7 +57,7 @@ Search these first, in roughly this order. Add or remove sources as you like.
 - Wellfound (wellfound.com)
 - Hacker News "Who is hiring?" monthly thread
 - Indeed, Glassdoor, Built In (builtin.com)
-- LinkedIn: not yet (a Playwright scraper may come later)
+- LinkedIn: yes, via `scripts/linkedin.js` (searches configured in `search-filters.json`)
 
 ## Each run
 - How ambitious to be: e.g. "as many good jobs as possible" or "about 30 per run"

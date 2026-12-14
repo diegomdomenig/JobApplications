@@ -17,6 +17,9 @@ Change data only through the scripts or the dashboard, never by hand.
 - `scripts/jobs.js`: `seen | add | reject | unscored | score | stats`
 - `scripts/companies.js`: `add | stats | list | export`
 - `scripts/scan.js`: `detect` (find feeds) and `jobs` (pull and filter postings into chunks)
+- `lib/filters.js`: title and location filters shared by the scanners
+- `scripts/browser.js`: starts the always-on Chrome (profile in `data/browser-profile/`, debugging port on 127.0.0.1)
+- `scripts/linkedin.js`: `login | check | search`, reads LinkedIn jobs through that browser into scan chunks
 - `server.js` + `public/`: zero-dependency dashboard on http://localhost:4321 (`npm start`)
 - `search-filters.example.json`: coarse title and location filters for the scanner. A local `search-filters.json` overrides it.
 
@@ -25,9 +28,11 @@ Change data only through the scripts or the dashboard, never by hand.
 - `SKILL.md`: the steps
 - `scoring.md`: the scoring method
 - `sources.md`: where to look
-- `agents/*.md`: briefs for the Sonnet subagents
+- `agents/*.md`: briefs for the Sonnet subagents (including `linkedin-medic.md`, which repairs the LinkedIn script when it breaks)
 
 ## Privacy
 The GitHub repo is public. These stay local and gitignored: `data/`, `job-preferences.md`, `search-filters.json`, and any resume. Never commit or force-add them, and keep personal details out of committed files (put them in `job-preferences.md` instead).
 
-No npm dependencies. Keep it that way unless there's a strong reason.
+The only npm dependency is `playwright-core`, used by the browser-based sources (`scripts/browser.js`, `scripts/linkedin.js`). The dashboard, store and feed scanner must stay dependency-free.
+
+LinkedIn runs signed in to the user's own account: keep it read-only (never apply, message or change anything), human-paced, with daily caps, and stop on any security check or CAPTCHA. No proxies or fingerprint spoofing.
