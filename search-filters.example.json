@@ -195,51 +195,174 @@
   "chunkSize": 20,
   "maxDescriptionChars": 3500,
   "linkedin": {
-    "queries": [
-      "quantitative researcher",
-      "quantitative trader",
-      "quantitative developer",
-      "quantitative analyst",
-      "trading analyst",
-      "machine learning engineer",
-      "AI engineer",
-      "forward deployed engineer",
-      "founding engineer",
-      "software engineer"
-    ],
-    "locations": [
-      {
+    "locations": {
+      "nyc": {
         "name": "New York, NY",
         "geoId": "102571732"
       },
-      {
+      "sf": {
         "name": "San Francisco Bay Area",
         "geoId": "90000084"
       },
-      {
+      "miami": {
         "name": "Miami, FL",
         "geoId": "102394087"
       },
-      {
+      "london": {
         "name": "London Area, UK",
         "geoId": "90009496"
       },
-      {
+      "zurich": {
         "name": "Switzerland (Zurich)",
         "geoId": "106693272"
       },
-      {
+      "paris": {
         "name": "Paris, France",
         "geoId": "101240143"
+      }
+    },
+    "collections": [
+      "recommended"
+    ],
+    "collectionPages": 2,
+    "searches": [
+      {
+        "query": "quantitative researcher",
+        "in": [
+          "nyc",
+          "london",
+          "miami",
+          "zurich"
+        ],
+        "pages": 2
+      },
+      {
+        "query": "quantitative trader",
+        "in": [
+          "nyc",
+          "london",
+          "miami"
+        ],
+        "pages": 2
+      },
+      {
+        "query": "quantitative developer",
+        "in": [
+          "nyc",
+          "london"
+        ],
+        "pages": 2
+      },
+      {
+        "query": "trading analyst at a hedge fund or prop trading firm",
+        "in": [
+          "nyc",
+          "miami"
+        ]
+      },
+      {
+        "query": "quant developer at a crypto or prediction markets startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "software engineer at an early-stage AI startup",
+        "in": [
+          "nyc",
+          "sf"
+        ],
+        "pages": 2
+      },
+      {
+        "query": "founding engineer at a seed stage startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "forward deployed engineer at a startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "AI engineer at a fintech startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "machine learning engineer at a Series A startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "member of technical staff at an AI startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
+      },
+      {
+        "query": "new grad software engineer at a startup",
+        "in": [
+          "nyc",
+          "sf"
+        ]
       }
     ],
     "postedWithinDays": 7,
     "pagesPerSearch": 1,
-    "maxJobViewsPerRun": 120,
+    "maxJobViewsPerRun": 150,
     "maxPageLoadsPerDay": 300,
     "delaySeconds": [
       4,
       9
     ]
-  }
+  },
+  "skipCompanies": [
+    "Underdog",
+    "People In AI",
+    "Open Talent",
+    "AJ Chambers US",
+    "Saragossa",
+    "Referment",
+    "Anson McCade",
+    "Selby Jennings",
+    "Shields Group Search",
+    "Skyrocket Ventures",
+    "The Cypress Group",
+    "Goliath Partners",
+    "Discover International",
+    "Fonzi AI",
+    "Jobot",
+    "Dice",
+    "Harnham",
+    "Oxford Knight",
+    "Hunter Bond",
+    "Durlston Partners",
+    "Stanford Black",
+    "Paragon Alpha",
+    "Huxley",
+    "Phaidon International",
+    "Hirewell",
+    "CyberCoders",
+    "Robert Half",
+    "Insight Global",
+    "TEKsystems",
+    "Motion Recruitment",
+    "Crossover",
+    "Jobs via Dice",
+    "Lensa",
+    "Talentify.io",
+    "Jooble"
+  ],
+  "skipCompanyPattern": "\\b(recruit(ing|ment|ers)?|staffing|headhunt\\w*|executive search|talent (partners|solutions|group|acquisition))\\b"
 }

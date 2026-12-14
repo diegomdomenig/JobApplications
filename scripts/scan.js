@@ -14,7 +14,7 @@ const path = require('path');
 const store = require('../lib/store');
 const registry = require('../lib/companies');
 const ats = require('../lib/ats');
-const { loadFilters, titleFilter, locationFilter } = require('../lib/filters');
+const { loadFilters, titleFilter, locationFilter, companyFilter } = require('../lib/filters');
 
 const CONCURRENCY = 12;
 const DETECT_CONCURRENCY = 5;
@@ -73,7 +73,8 @@ async function scanJobs() {
   const f = loadFilters();
   const companies = registry.load();
   const only = arg('only');
-  let targets = companies.filter((c) => c.status === 'ats' && c.ats);
+  const companyOk = companyFilter(f);
+  let targets = companies.filter((c) => c.status === 'ats' && c.ats && companyOk(c.name));
   if (only) targets = targets.filter((c) => store.normalizeName(c.name).includes(store.normalizeName(only)));
 
   const maxAge = Number(arg('max-age', f.maxAgeDays || 0));

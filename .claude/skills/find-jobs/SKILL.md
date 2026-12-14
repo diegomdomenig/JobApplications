@@ -1,6 +1,6 @@
 ---
 name: find-jobs
-description: Find as many well-matched open jobs as possible for the user, score each one for fit and interest, and add them to the local job dashboard. Runs a swarm of Sonnet subagents plus scripts that read company job-board feeds. Use when the user asks to find, add, fetch, refresh or rescore jobs.
+description: Find as many well-matched open jobs as possible for the user, score each one for fit and interest, and add them to the local job dashboard. Runs a swarm of Sonnet subagents plus scripts that read company job-board feeds. Use when the user asks to find, add, fetch, refresh or rescore jobs, including "find more jobs on LinkedIn" or "check LinkedIn for new jobs".
 ---
 
 # Find jobs (swarm)
@@ -57,6 +57,10 @@ Choose a mode from the user's request:
 - **Normal run** (default, e.g. daily): steps 0, 3, 4, 5, 6, 7.
 - **Full run** ("full", "expand", "find more companies", or a registry under ~1,000 companies, or no discovery in the last 7 days): every step, 0–7.
 - **Rescore** ("rescore", or `jobs.js stats` shows unscored jobs): step 5b only.
+- **LinkedIn run** ("linkedin", "find more jobs on LinkedIn", "anything new on LinkedIn?"): steps 0, 3b, 5, 6, 7 with LinkedIn only. Before 3b:
+  1. `node scripts/browser.js status`. If it isn't running, start it with `node scripts/browser.js start`.
+  2. `node scripts/linkedin.js check`. If it isn't signed in, run `node scripts/linkedin.js login` in the background and ask the user to sign in in the Chrome window that opens. Wait for it; never type credentials yourself.
+  3. Run step 3b, then score its chunks in step 5. A typical run gives 50–150 new candidates: 2–4 scoring agents.
 
 ### 0. Preflight
 1. Read `job-preferences.md`. If it is missing, copy `job-preferences.example.md` to it and ask the user to fill it in. If sections still say `TODO`, stop and ask.
@@ -79,7 +83,7 @@ Don't let resolving block the rest of the run. If there are hundreds of unknown 
 ### 3. Scan feeds (every run)
 Run `node scripts/scan.js jobs`. It prints how many new candidates it found and the chunk folder. It costs nothing, so always run it.
 
-**3b. LinkedIn (every run, if set up).** Run `node scripts/linkedin.js search` (no agents; it drives the user's always-on browser, signed in to their account, at a person's pace, so it takes 15–30 minutes: run it in the background and do step 4 meanwhile). It writes candidate chunks to `data/scan/<stamp>-linkedin/`, in the same format as the feed scan, and adds companies whose apply links point to Greenhouse, Ashby or Lever to the registry. Score those chunks in step 5 like any other. Exit codes:
+**3b. LinkedIn (every run, if set up).** Run `node scripts/linkedin.js search` (no agents; it drives the user's always-on browser, signed in to their account, at a person's pace, so it takes 15–30 minutes: run it in the background and do step 4 meanwhile). It writes candidate chunks to `data/scan/<stamp>-linkedin/`, in the same format as the feed scan, and adds companies whose apply links point to Greenhouse, Ashby or Lever to the registry. Score those chunks in step 5 like any other. What it searches is the `linkedin` section of `search-filters.json`: plain-English searches per city (LinkedIn's AI search handles "founding engineer at a seed stage startup", which is the best way to reach startups; keyword searches like "quantitative researcher" work best for hedge funds) plus LinkedIn's "Top job picks" collection. It skips recruiting agencies (`skipCompanies`) and the user's own skip list before opening any job. If the user asks for a one-off ("look for Rust jobs at crypto startups in NYC on LinkedIn"), run `node scripts/linkedin.js search --query "<their words>" --location nyc --pages 2` instead. Exit codes:
 - `2`: the browser isn't running or the user isn't signed in. Skip LinkedIn and tell the user to run `npm run browser` and `node scripts/linkedin.js login`.
 - `3`: LinkedIn showed a security check or CAPTCHA. Stop using LinkedIn for this run and tell the user; never try to get past it.
 - `4`: daily page-load cap reached. Fine; the candidates found so far are saved.

@@ -46,7 +46,10 @@ node scripts/linkedin.js search      # or let /find-jobs run it
 node scripts/linkedin.js search --query "quantitative researcher" --dry   # preview without opening jobs
 ```
 
-- Searches, locations, pacing and caps are in the `linkedin` section of `search-filters.json`.
+- Searches, locations, pacing and caps are in the `linkedin` section of `search-filters.example.json`; override any of them in your own `search-filters.json`. Searches can be plain English ("founding engineer at a seed stage startup"): LinkedIn's AI search understands them, which is the best way to reach startups. Locations need LinkedIn's numeric `geoId`.
+- It also reads LinkedIn's "Top job picks for you" (`collections`), which only has jobs once you've set job preferences in your LinkedIn account.
+- Recruiting agencies (`skipCompanies`) and your own skip list (`mySkipCompanies` in `search-filters.json`) are skipped before any job page is opened.
+- In Claude Code, say "find more jobs on LinkedIn" (or `/find-jobs linkedin`) to run just this source end to end: browser check, search, repair agent if needed, scoring, dashboard.
 - It only reads: it never clicks Apply, messages anyone, or changes your account. Apply by hand.
 - It pauses a few seconds between pages, caps page loads per day, and remembers jobs it has opened.
 - It stops on any sign-in wall, security check or CAPTCHA. Handle those yourself in the window; it never tries to get around them.
@@ -58,7 +61,7 @@ node scripts/linkedin.js search --query "quantitative researcher" --dry   # prev
 ```sh
 node scripts/scan.js detect | jobs
 node scripts/browser.js start | status
-node scripts/linkedin.js login | check | search [--query q] [--location l] [--max N] [--pages N] [--dry]
+node scripts/linkedin.js login | check | search [--query q] [--location key] [--collection name] [--max N] [--pages N] [--dry] [--fresh]
 node scripts/companies.js add <file> | stats | list [status] | export <status>
 node scripts/jobs.js seen | add <file> | reject <file> | unscored | score <file> | stats
 ```

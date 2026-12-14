@@ -8,7 +8,8 @@
 //   node scripts/linkedin.js search [options]      Run the searches in search-filters.json "linkedin", open each new
 //                                                  matching job, and write candidate chunks to data/scan/<stamp>-linkedin/
 //                                                  in the same format as scripts/scan.js, for the scoring agents.
-//     --query "..."   one search instead of the configured list (with --location, default: every configured location)
+//     --query "..."   one search instead of the configured plan (with --location <key|name|geoId>, default nyc)
+//     --collection n  one LinkedIn collection instead, e.g. recommended
 //     --max N         open at most N job pages this run
 //     --pages N       result pages per search (25 jobs each)
 //     --dry           list matching jobs from the result pages without opening them
@@ -29,16 +30,22 @@ const path = require('path');
 const store = require('../lib/store');
 const registry = require('../lib/companies');
 const { htmlToText } = require('../lib/ats');
-const { loadFilters, titleFilter, locationFilter } = require('../lib/filters');
+const { loadFilters, titleFilter, locationFilter, companyFilter } = require('../lib/filters');
 const { ENDPOINT, running } = require('./browser');
 
 const STATE_FILE = path.join(store.DATA_DIR, 'linkedin', 'state.json');
 const DEBUG_DIR = path.join(store.DATA_DIR, 'linkedin', 'debug');
+// The real settings live in the "linkedin" section of search-filters(.example).json:
+//   locations   { key: { name, geoId } }. LinkedIn's search ignores free-text locations; it needs the numeric
+//               geoId (pick the place in LinkedIn's own search box and read geoId from the URL).
+//   searches    [{ query, in: [location keys], pages }]. Queries can be plain English ("founding engineer at a
+//               seed stage startup"): LinkedIn's AI search understands them, which is the best way to reach startups.
+//   collections ["recommended", ...]: LinkedIn's own lists (jobs/collections/<name>/), e.g. "Top job picks for you".
 const DEFAULTS = {
-  queries: ['software engineer', 'quantitative researcher'],
-  // LinkedIn's search ignores free-text locations; it needs its numeric geoId (read it from the URL after picking
-  // a location in LinkedIn's own search box).
-  locations: [{ name: 'New York, NY', geoId: '102571732' }],
+  locations: { nyc: { name: 'New York, NY', geoId: '102571732' } },
+  searches: [{ query: 'software engineer', in: ['nyc'] }],
+  collections: [],
+  collectionPages: 2,
   postedWithinDays: 7,
   pagesPerSearch: 2,
   maxJobViewsPerRun: 120,
@@ -95,7 +102,15 @@ async function guard(page) {
   if (/\/checkpoint\//.test(url)) throw new Stop('LinkedIn showed a security check. Complete it in the browser window, then rerun.', 3);
   const challenged = await page.evaluate(() => {
     const t = (document.body && document.body.innerText || '').slice(0, 3000).toLowerCase();
-    return Boolean(document.querySelector('iframe[src*="captcha"], iframe[title*="captcha" i], #captcha-internal')) ||
+    // LinkedIn loads an invisible reCAPTCHA v3 badge on ordinary pages; only a visible, challenge-sized frame counts.
+    const shown = (el) => {
+      if (el.closest('.grecaptcha-badge')) return false;
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      return r.width >= 200 && r.height >= 150 && st.visibility !== 'hidden' && st.display !== 'none';
+    };
+    const frames = [...document.querySelectorAll('iframe[src*="captcha" i], iframe[title*="captcha" i], iframe[src*="arkoselabs"], iframe[src*="funcaptcha"], #captcha-internal')];
+    return frames.some(shown) ||
       t.includes("let's do a quick security check") || t.includes('unusual activity');
   }).catch(() => false);
   if (challenged) throw new Stop('LinkedIn showed a security check. Complete it in the browser window, then rerun.', 3);
@@ -280,14 +295,41 @@ function searchUrl(query, location, cfg, page) {
   return `https://www.linkedin.com/jobs/search-results/?${p}`;
 }
 
-// --location accepts a geoId or the name of a configured location.
-function pickLocations(cfg) {
-  const want = arg('location');
-  if (!want) return cfg.locations;
-  if (/^\d+$/.test(want)) return [{ name: want, geoId: want }];
-  const hit = cfg.locations.filter((l) => l.name.toLowerCase().includes(want.toLowerCase()));
-  if (!hit.length) throw new Stop(`No configured location matches "${want}". Pass a geoId instead.`, 1);
+function collectionUrl(name, page) {
+  return `https://www.linkedin.com/jobs/collections/${encodeURIComponent(name)}/${page ? `?start=${page * 25}` : ''}`;
+}
+
+// --location accepts a location key ("nyc"), part of a configured name, or a raw geoId.
+function pickLocations(cfg, want) {
+  const all = Object.entries(cfg.locations || {}).map(([key, l]) => ({ key, ...l }));
+  if (!want) return all;
+  if (/^\d+$/.test(want)) return [{ key: want, name: want, geoId: want }];
+  const w = want.toLowerCase();
+  const hit = all.filter((l) => l.key.toLowerCase() === w || l.name.toLowerCase().includes(w));
+  if (!hit.length) throw new Stop(`No configured location matches "${want}". Use a key from search-filters.json, or a geoId.`, 1);
   return hit;
+}
+
+// Every result page to read this run: [{ label, url(page), pages }].
+function buildPlan(cfg) {
+  const pagesArg = arg('pages');
+  if (arg('query')) {
+    return pickLocations(cfg, arg('location') || 'nyc').map((l) => ({
+      label: `"${arg('query')}" in ${l.name}`, url: (p) => searchUrl(arg('query'), l, cfg, p), pages: Number(pagesArg || 1),
+    }));
+  }
+  if (arg('collection')) {
+    return [{ label: `collection ${arg('collection')}`, url: (p) => collectionUrl(arg('collection'), p), pages: Number(pagesArg || cfg.collectionPages) }];
+  }
+  const plan = [];
+  for (const name of cfg.collections || []) {
+    plan.push({ label: `collection ${name}`, url: (p) => collectionUrl(name, p), pages: Number(pagesArg || cfg.collectionPages) });
+  }
+  for (const s of cfg.searches || []) {
+    const where = s.in ? s.in.map((k) => { const l = (cfg.locations || {})[k]; if (!l) throw new Stop(`Unknown location key "${k}" in linkedin.searches.`, 1); return { key: k, ...l }; }) : pickLocations(cfg);
+    for (const l of where) plan.push({ label: `"${s.query}" in ${l.name}`, url: (p) => searchUrl(s.query, l, cfg, p), pages: Number(pagesArg || s.pages || cfg.pagesPerSearch) });
+  }
+  return plan;
 }
 
 /* ---------- commands ---------- */
@@ -322,9 +364,8 @@ async function search() {
   const cfg = { ...DEFAULTS, ...(f.linkedin || {}) };
   const titleOk = titleFilter(f);
   const locationOk = locationFilter(f);
-  const queries = arg('query') ? [arg('query')] : cfg.queries;
-  const locations = pickLocations(cfg);
-  const pages = Number(arg('pages', cfg.pagesPerSearch));
+  const companyOk = companyFilter(f);
+  const plan = buildPlan(cfg);
   const maxViews = Number(arg('max', cfg.maxJobViewsPerRun));
   const dry = flag('dry');
 
@@ -334,13 +375,13 @@ async function search() {
   const page = await context.newPage();
   const go = makeNavigator(page, state, cfg);
 
-  const stats = { searches: 0, cards: 0, title: 0, location: 0, known: 0, opened: 0, closed: 0, candidates: 0 };
+  const stats = { searches: 0, cards: 0, title: 0, location: 0, skipped: 0, known: 0, opened: 0, closed: 0, candidates: 0 };
   const queue = new Map(); // job id -> card
   const candidates = [];
   const companies = [];
   let stopped = null;
   let misreads = 0;
-  const persistQueue = !arg('query') && !dry;
+  const persistQueue = !arg('query') && !arg('collection') && !dry;
   const pending = (state.queue || []).filter((c) => !state.visited[c.id]);
   const resume = persistQueue && !flag('fresh') && pending.length > 0;
   if (resume) {
@@ -350,10 +391,14 @@ async function search() {
 
   try {
     // 1. Result pages: collect job cards, filter by title/location, skip what we already know.
-    if (!resume) outer: for (const query of queries) {
-      for (const location of locations) {
-        for (let p = 0; p < pages; p++) {
-          await go(searchUrl(query, location, cfg, p));
+    if (!resume) {
+      const views = plan.reduce((n, x) => n + x.pages, 0);
+      console.log(`Plan: ${plan.length} searches/collections, up to ${views} result pages, then up to ${maxViews} job pages.`);
+    }
+    if (!resume) outer: for (const item of plan) {
+      {
+        for (let p = 0; p < item.pages; p++) {
+          await go(item.url(p));
           stats.searches++;
           const cards = await readResultCards(page);
           stats.cards += cards.length;
@@ -367,6 +412,7 @@ async function search() {
             if (queue.has(c.id) || state.visited[c.id]) continue;
             if (c.title && !titleOk(c.title)) { stats.title++; continue; }
             if (c.location && !locationOk(c.location)) { stats.location++; continue; }
+            if (c.company && !companyOk(c.company)) { stats.skipped++; continue; }
             if (c.title && c.company && known.has({ url: `https://www.linkedin.com/jobs/view/${c.id}`, company: c.company, title: c.title })) { stats.known++; continue; }
             queue.set(c.id, c);
           }
@@ -405,6 +451,7 @@ async function search() {
       const loc = meta.location || c.location;
       if (!title || !company) continue;
       if (!titleOk(title)) { stats.title++; continue; }
+      if (!companyOk(company)) { stats.skipped++; continue; }
       const applyUrl = d.applyUrl && cleanApplyUrl(d.applyUrl);
       const cand = {
         company,
@@ -446,7 +493,7 @@ async function search() {
     console.log(`Registry: ${r.added} new and ${r.merged} known compan${r.added + r.merged === 1 ? 'y' : 'ies'} with a job board, from apply links (scanned automatically from now on).`);
   }
   console.log(`LinkedIn: ${stats.searches} result page(s), ${stats.cards} cards, opened ${stats.opened} job(s). ` +
-    `Dropped: title ${stats.title}, location ${stats.location}, already known ${stats.known}, closed ${stats.closed}. ` +
+    `Dropped: title ${stats.title}, location ${stats.location}, agency/skip list ${stats.skipped}, already known ${stats.known}, closed ${stats.closed}. ` +
     `Page loads today: ${state.pageLoads}/${cfg.maxPageLoadsPerDay}.`);
   if (candidates.length) {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '-linkedin';
@@ -465,9 +512,11 @@ async function search() {
   if (stopped) throw stopped;
 }
 
+module.exports = { connect, readResultCards, readJobPage, searchUrl, parseMeta, guard };
+
 const cmd = process.argv[2];
 const commands = { login, check, search };
-(async () => {
+if (require.main === module) (async () => {
   if (!commands[cmd]) {
     console.log('Usage: node scripts/linkedin.js <login | check | search [--query q] [--location l] [--max N] [--pages N] [--dry]>');
     process.exit(cmd ? 1 : 0);
