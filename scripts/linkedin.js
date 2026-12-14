@@ -51,6 +51,8 @@ const DEFAULTS = {
   maxJobViewsPerRun: 120,
   maxPageLoadsPerDay: 300,
   delaySeconds: [4, 9],
+  breakEvery: 40, // page loads between longer pauses
+  breakSeconds: [60, 180],
 };
 
 class Stop extends Error {
@@ -130,9 +132,15 @@ async function saveDebug(page, reason, extra) {
 function makeNavigator(page, state, cfg) {
   const [lo, hi] = cfg.delaySeconds;
   let first = true;
+  let sinceBreak = 0;
   return async function go(url) {
-    if (state.pageLoads >= cfg.maxPageLoadsPerDay) throw new Stop(`Daily cap of ${cfg.maxPageLoadsPerDay} LinkedIn page loads reached; try again tomorrow.`, 4);
+    if (state.pageLoads >= cfg.maxPageLoadsPerDay) throw new Stop(`Daily cap of ${cfg.maxPageLoadsPerDay} LinkedIn page loads reached; queued jobs are kept for the next run.`, 4);
     if (!first) await sleep((lo + Math.random() * (hi - lo)) * 1000);
+    if (cfg.breakEvery && ++sinceBreak >= cfg.breakEvery) {
+      sinceBreak = 0;
+      const [blo, bhi] = cfg.breakSeconds || [60, 180];
+      await sleep((blo + Math.random() * (bhi - blo)) * 1000);
+    }
     first = false;
     state.pageLoads++;
     saveState(state);
@@ -332,6 +340,32 @@ function buildPlan(cfg) {
   return plan;
 }
 
+// Writes candidates to data/scan/<stamp>-linkedin/chunk-NNN.json as each chunk fills, so a long run can be
+// scored while it continues and nothing is lost if it stops. The last, partial chunk is written by flush().
+function chunkWriter(f) {
+  const size = Number(f.chunkSize || 20);
+  let dir = null;
+  let n = 0;
+  let buf = [];
+  const write = () => {
+    if (!buf.length) return;
+    if (!dir) {
+      dir = path.join(store.DATA_DIR, 'scan', new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '-linkedin');
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const file = path.join(dir, `chunk-${String(++n).padStart(3, '0')}.json`);
+    store.writeJson(file, buf);
+    console.log(`  wrote ${file} (${buf.length})`);
+    buf = [];
+  };
+  return {
+    add(c) { buf.push(c); if (buf.length >= size) write(); },
+    flush: write,
+    count: () => n,
+    dir: () => dir,
+  };
+}
+
 /* ---------- commands ---------- */
 
 async function login() {
@@ -379,6 +413,7 @@ async function search() {
   const queue = new Map(); // job id -> card
   const candidates = [];
   const companies = [];
+  const out = chunkWriter(f);
   let stopped = null;
   let misreads = 0;
   const persistQueue = !arg('query') && !arg('collection') && !dry;
@@ -468,6 +503,7 @@ async function search() {
       };
       if (known.has(cand) || known.has({ ...cand, url: linkedinUrl })) { stats.known++; continue; }
       candidates.push(cand);
+      out.add(cand);
       stats.candidates++;
       const board = atsFromUrl(applyUrl);
       if (board) companies.push({ name: company, ats: { ...board, verified: true }, sources: ['LinkedIn'] });
@@ -496,16 +532,9 @@ async function search() {
     `Dropped: title ${stats.title}, location ${stats.location}, agency/skip list ${stats.skipped}, already known ${stats.known}, closed ${stats.closed}. ` +
     `Page loads today: ${state.pageLoads}/${cfg.maxPageLoadsPerDay}.`);
   if (candidates.length) {
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '-linkedin';
-    const dir = path.join(store.DATA_DIR, 'scan', stamp);
-    fs.mkdirSync(dir, { recursive: true });
-    const size = Number(f.chunkSize || 20);
-    let n = 0;
-    for (let i = 0; i < candidates.length; i += size) {
-      store.writeJson(path.join(dir, `chunk-${String(++n).padStart(3, '0')}.json`), candidates.slice(i, i + size));
-    }
-    console.log(`New candidates: ${candidates.length}, in ${n} chunk(s):`);
-    console.log(`  ${dir}`);
+    out.flush();
+    console.log(`New candidates: ${candidates.length}, in ${out.count()} chunk(s):`);
+    console.log(`  ${out.dir()}`);
   } else {
     console.log('No new candidates.');
   }
